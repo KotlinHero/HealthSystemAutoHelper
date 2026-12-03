@@ -101,7 +101,7 @@ fun SettingsPage() {
                 )
             }
 
-            Section("运行日志", "任务运行中的异常（含单条记录失败）都会写进这个文件，超过 1 MB 自动轮转。反馈问题时请附上最后一段。") {
+            Section("运行日志", "任务运行中的异常（含单条记录失败）都会写进这个文件，按天滚动并保留最近 30 天。反馈问题时请附上最后一段。") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppTextField(
                         value = logFilePath(),

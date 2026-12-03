@@ -1,43 +1,57 @@
 package tech.kotlinhero.autohelper.core.logging
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.LoggerContext
+import ch.qos.logback.classic.encoder.PatternLayoutEncoder
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.classic.util.LogbackMDCAdapter
+import ch.qos.logback.core.ConsoleAppender
+import ch.qos.logback.core.rolling.RollingFileAppender
+import ch.qos.logback.core.rolling.TimeBasedRollingPolicy
+import ch.qos.logback.core.util.FileSize
 import java.io.File
-import java.util.logging.ConsoleHandler
-import java.util.logging.FileHandler
-import java.util.logging.Handler
-import java.util.logging.Level
-import java.util.logging.LogRecord
-import java.util.logging.Logger
-import java.util.logging.SimpleFormatter
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import org.slf4j.Logger as Slf4jLogger
+import org.slf4j.LoggerFactory
 
 /**
- * 全局运行日志：写入用户主目录下的 `.healthsystemautohelper/AuthHelper.log`，
- * 超过 1 MB 自动轮转为 `.1` / `.2`，文件名始终保持不变。
+ * 应用日志门面。
  *
- * 日志组件本身不允许失败：目录建不出来或文件被占用时退回控制台，
- * 不能让「写日志」成为新的未捕获异常来源。
+ * 底层用 SLF4J + Logback：按天滚动、按天数保留由 Logback 负责，
+ * 这里只保留业务代码需要的 info/warn/error，避免日志实现泄漏到上层。
  */
-val logger: Logger by lazy {
-    Logger.getLogger("AutoHelper").apply {
-        useParentHandlers = false
-        level = Level.ALL
-        addHandler(openLogHandler(appLogFile()))
+class AppLogger internal constructor(private val delegate: Slf4jLogger) {
+    fun info(message: String) = delegate.info(message)
+
+    fun warn(message: String, throwable: Throwable? = null) {
+        if (throwable == null) delegate.warn(message) else delegate.warn(message, throwable)
+    }
+
+    fun error(message: String, throwable: Throwable? = null) {
+        if (throwable == null) delegate.error(message) else delegate.error(message, throwable)
     }
 }
 
-/** 固定日志文件：`<用户目录>/.healthsystemautohelper/AuthHelper.log` */
+/** 全局日志。首次使用时完成 Logback 配置，之后直接复用。 */
+val logger: AppLogger by lazy {
+    configureLogback(LoggerFactory.getILoggerFactory() as? LoggerContext, appLogDirectory())
+    AppLogger(LoggerFactory.getLogger(LOGGER_NAME))
+}
+
+/** 日志目录：`<用户目录>/.healthsystemautohelper` */
+fun appLogDirectory(): File = appLogDirectoryIn(File(System.getProperty("user.home")))
+
+internal fun appLogDirectoryIn(home: File): File = File(home, LOG_DIR_NAME)
+
+/** 今天的日志文件：`AuthHelper-yyyy-MM-dd.log`，用于设置页展示 */
 fun appLogFile(): File = appLogFileIn(File(System.getProperty("user.home")))
 
-/** 路径解析单独抽出来便于单元测试：不读 user.home，只按传入的主目录拼路径 */
-internal fun appLogFileIn(home: File): File = File(home, LOG_DIR_NAME).resolve(LOG_FILE_NAME)
+internal fun appLogFileIn(home: File, date: LocalDate = LocalDate.now()): File =
+    File(appLogDirectoryIn(home), "$LOG_FILE_PREFIX-${date.format(DATE_FORMAT)}.log")
 
-internal const val LOG_DIR_NAME = ".healthsystemautohelper"
-internal const val LOG_FILE_NAME = "AuthHelper.log"
-
-/** 打开日志所在目录，不存在时创建；目录不可用时返回 null */
-fun ensureLogDirectory(): File? {
-    val directory = appLogFile().parentFile ?: return null
-    return if (directory.isDirectory || directory.mkdirs()) directory else null
-}
+/** 打开日志目录，不存在时创建；目录不可用时返回 null */
+fun ensureLogDirectory(): File? = ensureDirectory(appLogDirectory())
 
 /**
  * 记录任务中单条数据的处理失败。
@@ -46,83 +60,80 @@ fun ensureLogDirectory(): File? {
  * 因此必须主动落盘，并保留堆栈供反馈问题时排查。
  */
 fun logTaskFailure(taskDescription: String, rowLabel: String, throwable: Throwable) {
-    logger.log(Level.WARNING, "$taskDescription · $rowLabel", throwable)
+    logger.warn("$taskDescription · $rowLabel", throwable)
 }
-
-private fun openLogHandler(file: File): Handler {
-    file.parentFile?.mkdirs()
-    return runCatching { RotatingFileHandler(file) }
-        .getOrElse {
-            // 无法打开文件时至少保留控制台输出，避免日志初始化把程序带崩
-            ConsoleHandler().apply {
-                level = Level.ALL
-                formatter = SimpleFormatter()
-            }
-        }
-}
-
-private const val LOG_MAX_BYTES = 1_000_000L
-private const val LOG_HISTORY_FILES = 2
 
 /**
- * 按大小轮转的日志 Handler。
+ * 配置 Logback：按天滚动的文件 Appender + 控制台兜底。
  *
- * java.util.logging.FileHandler 的多文件轮转会把文件名变成 `*.log.0`、`*.log.1`，
- * 且只在写入过程中判断大小；这里用固定文件名 + 手动重命名，保证始终是 AuthHelper.log。
+ * 不设置 RollingFileAppender.file，Logback 会根据 fileNamePattern 在每天滚动时
+ * 重新计算活动文件名，因此正在写的文件就是 `AuthHelper-yyyy-MM-dd.log`。
  */
-internal class RotatingFileHandler(
-    private val file: File,
-    private val maxBytes: Long = LOG_MAX_BYTES,
-    private val maxHistoryFiles: Int = LOG_HISTORY_FILES,
-) : Handler() {
+internal fun configureLogback(context: LoggerContext?, logDirectory: File) {
+    if (context == null) return
+    ensureDirectory(logDirectory)
 
-    private var delegate: FileHandler = openLogFile()
-
-    @Synchronized
-    override fun publish(record: LogRecord) {
-        if (file.length() > maxBytes) {
-            rotate()
-        }
-        delegate.publish(record)
+    context.reset()
+    context.start()
+    // 独立构造的 LoggerContext 默认没有 MDC 适配器，缺失时写文件会抛 NPE
+    if (context.mdcAdapter == null) {
+        context.mdcAdapter = LogbackMDCAdapter()
     }
 
-    @Synchronized
-    override fun flush() {
-        delegate.flush()
-    }
+    val root = context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME)
+    root.level = Level.INFO
 
-    @Synchronized
-    override fun close() {
-        delegate.close()
-    }
-
-    private fun openLogFile(): FileHandler {
-        file.parentFile?.mkdirs()
-        return FileHandler(file.absolutePath, true).apply {
-            formatter = SimpleFormatter()
-        }
-    }
-
-    private fun rotate() {
-        delegate.close()
-        for (index in maxHistoryFiles downTo 2) {
-            val older = File("${file.absolutePath}.${index - 1}")
-            val oldest = File("${file.absolutePath}.$index")
-            if (oldest.exists()) {
-                oldest.delete()
-            }
-            if (older.exists()) {
-                older.renameTo(oldest)
-            }
-        }
-        val previous = File("${file.absolutePath}.1")
-        if (previous.exists()) {
-            previous.delete()
-        }
-        if (file.exists() && !file.renameTo(previous)) {
-            file.delete()
-        }
-        delegate = openLogFile()
+    val fileAppender = rollingFileAppender(context, logDirectory)
+    if (fileAppender.isStarted) {
+        root.addAppender(fileAppender)
+    } else {
+        root.addAppender(consoleAppender(context))
     }
 }
 
+private fun rollingFileAppender(context: LoggerContext, logDirectory: File): RollingFileAppender<ILoggingEvent> {
+    val appender = RollingFileAppender<ILoggingEvent>()
+    appender.context = context
+    appender.name = "FILE"
+    appender.encoder = patternEncoder(context)
+
+    val policy = TimeBasedRollingPolicy<ILoggingEvent>()
+    policy.context = context
+    policy.setParent(appender)
+    policy.fileNamePattern = File(logDirectory, "$LOG_FILE_PREFIX-%d{yyyy-MM-dd}.log").absolutePath
+    policy.maxHistory = LOG_MAX_HISTORY_DAYS
+    policy.setTotalSizeCap(FileSize.valueOf(LOG_TOTAL_SIZE_CAP))
+    policy.start()
+    appender.rollingPolicy = policy
+    appender.start()
+    return appender
+}
+
+private fun consoleAppender(context: LoggerContext): ConsoleAppender<ILoggingEvent> {
+    val appender = ConsoleAppender<ILoggingEvent>()
+    appender.context = context
+    appender.name = "CONSOLE"
+    appender.encoder = patternEncoder(context)
+    appender.start()
+    return appender
+}
+
+private fun patternEncoder(context: LoggerContext): PatternLayoutEncoder {
+    val encoder = PatternLayoutEncoder()
+    encoder.context = context
+    encoder.pattern = LOG_PATTERN
+    encoder.start()
+    return encoder
+}
+
+private fun ensureDirectory(directory: File): File? =
+    if (directory.isDirectory || directory.mkdirs()) directory else null
+
+private const val LOGGER_NAME = "AutoHelper"
+private const val LOG_DIR_NAME = ".healthsystemautohelper"
+private const val LOG_FILE_PREFIX = "AuthHelper"
+private const val LOG_PATTERN = "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+private const val LOG_MAX_HISTORY_DAYS = 30
+private const val LOG_TOTAL_SIZE_CAP = "100MB"
+
+private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE

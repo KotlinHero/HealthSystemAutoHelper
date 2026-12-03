@@ -18,7 +18,6 @@ import tech.kotlinhero.autohelper.ui.task.TaskCatalog
 import tech.kotlinhero.autohelper.ui.task.TaskCredentialsStore
 import tech.kotlinhero.autohelper.ui.task.TaskDefinition
 import java.time.LocalTime
-import java.util.logging.Level
 
 /** 上一次启动过的任务与参数，用于「再跑一次」 */
 data class LastLaunch(
@@ -80,7 +79,7 @@ class TaskExecuteViewModel : ViewModel() {
         val task: ProgressTask = try {
             definition.create(params)
         } catch (e: Exception) {
-            logger.log(Level.SEVERE, "任务创建失败：${definition.title}", e)
+            logger.error("任务创建失败：${definition.title}", e)
             _activeTask.value = definition
             _taskState.value = TaskState.Failed
             _taskLog.value = listOf(
@@ -174,7 +173,7 @@ class TaskExecuteViewModel : ViewModel() {
                 appendSystemLog("任务已取消", LogLevel.Warn)
                 state = TaskState.Cancelled
             } catch (e: Exception) {
-                logger.log(Level.SEVERE, "任务执行失败：${definition.title}", e)
+                logger.error("任务执行失败：${definition.title}", e)
                 appendSystemLog(e.message?.takeIf { it.isNotBlank() } ?: "任务执行异常：${e.javaClass.simpleName}", LogLevel.Err)
                 appendSystemLog("堆栈已写入 ${appLogFile().absolutePath}", LogLevel.Neutral)
                 state = TaskState.Failed

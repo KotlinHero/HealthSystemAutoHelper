@@ -281,10 +281,10 @@
         <section class="sect">
           <div class="sect__head">
             <div class="sect__title">运行日志</div>
-            <div class="sect__desc">任务运行中的异常（含单条记录失败）都会写进这个文件，超过 1 MB 自动轮转。</div>
+            <div class="sect__desc">任务运行中的异常（含单条记录失败）都会写进这个文件，按天滚动并保留最近 30 天。</div>
           </div>
           <div class="field-row">
-            <input class="input" value="~/.healthsystemautohelper/AuthHelper.log" readonly style="font-family:var(--mono);font-size:13px;background:var(--surface-2);color:var(--ink-2)">
+            <input class="input" value="~/.healthsystemautohelper/AuthHelper-2026-12-03.log" readonly style="font-family:var(--mono);font-size:13px;background:var(--surface-2);color:var(--ink-2)">
             <button class="btn btn--ghost">打开所在文件夹</button>
           </div>
         </section>
