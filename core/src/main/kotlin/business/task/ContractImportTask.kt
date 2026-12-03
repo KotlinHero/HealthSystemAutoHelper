@@ -1,6 +1,5 @@
 package tech.kotlinhero.autohelper.core.business.task
 
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import org.openqa.selenium.WebDriver
 import tech.kotlinhero.autohelper.core.*
@@ -11,7 +10,6 @@ import tech.kotlinhero.autohelper.core.excel.toContractRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
-import kotlin.time.Duration.Companion.milliseconds
 
 class ContractImportTask(
     private val params: ImportTaskParam
@@ -22,80 +20,77 @@ class ContractImportTask(
     override fun execute(): Flow<TaskProgress> = flowOnDefault {
         params.buildWebDriver().use {
             readExcel(params.excelPath) {
-                val sheet = getSheetAt(0)
-                val headRowCount = 1
-                emitTotalCount(sheet.lastRowNum)
-                emitLog("正在登录系统准备导入")
+                val records = getSheetAt(0)
+                    .drop(1)
+                    .map { it.toContractRecord() }
+                    .filter { it.id.isNotBlank() }
+                emitTotalCount(records.size)
+                emitLog("共 ${records.size} 条签约名单，正在登录系统")
                 prepareImport()
-                sheet.drop(headRowCount).forEachIndexed { rowIndex, row ->
-                    val record = row.toContractRecord()
-                    val currentDataIdentifier = "${record.name}-${record.id}"
-                    emitLog("开始导入：$currentDataIdentifier")
+                records.forEachIndexed { index, record ->
+                    val identifier = record.recordDescription
+                    emitLog("开始签约：$identifier")
                     runCatching {
-                        importContractRecord(record)
+                        importContractRecord(record) { message -> emitLog(message) }
                     }.fold(
-                        onSuccess = {
-                            emitLog("导入成功：$currentDataIdentifier")
-                            emitProgressUpdate(rowIndex + 1)
-                        },
+                        onSuccess = { emitLog("签约成功：$identifier") },
                         onFailure = {
-                            emitLog("导入失败：$currentDataIdentifier")
+                            emitLog("签约失败：$identifier（${it.message}）")
                             it.printStackTrace()
-                            emitProgressUpdate(rowIndex + 1)
                             prepareImport()
                         }
                     )
+                    emitProgressUpdate(index + 1)
                 }
             }
         }
     }
 
-    private suspend fun WebDriver.importContractRecord(record: ContractRecord) {
-        searchContractRecord(record.id)
-        signContract(record)
-    }
+    /**
+     * 一条记录的完整链路：
+     * 列表「签约(F1)」-> 弹窗输身份证 -> 确定 -> 档案页 -> 面板「签约(F1)」发起新签约
+     * -> 按人群分类勾家庭包 -> 覆盖签约日期 -> 保存 -> 确认 -> 关闭档案页
+     */
+    private suspend fun WebDriver.importContractRecord(
+        record: ContractRecord,
+        log: suspend (String) -> Unit,
+    ) {
+        openSignPersonDialog()
+        searchPersonByIdCard(record.id, log)
+        confirmPersonDialog()
+        waitForSignPanel()
 
-    private suspend fun WebDriver.signContract(record: ContractRecord) {
-        //进入档案页面时，左侧边栏是否出现是随机的
-        //如果左侧边栏没有出现则需要点击左上角的展开小图标打开左侧边栏
-        runCatching {
-            doubleClick {
-                xpath("//*[text()='家医服务']")
-            }
-        }.onFailure {
-            sequenceOf(
-                "//*[@class='x-tool x-tool-expand-west']",
-                "//*[@class='x-tool x-tool-expand-west x-tool-expand-west-over']"
-            ).map {
-                runCatching { xpath(it).click() }
-            }.first {
-                it.isSuccess
+        // 点面板「签约(F1)」发起新签约；人群分类由系统按档案自动带出
+        val systemCrowds = parsePeopleFlag(startNewSign())
+        val excelCrowds = record.crowds.map { it.systemLabel }
+        if (systemCrowds.toSet() != excelCrowds.toSet()) {
+            log(
+                "提示：名单人群与系统带出不一致，名单=[${excelCrowds.joinToString("、")}]，" +
+                    "系统=[${systemCrowds.joinToString("、")}]，按系统带出勾选服务包"
+            )
+        }
+
+        // 人群分类一个都没带出时，先补勾「一般人群」
+        if (systemCrowds.isEmpty()) {
+            log("提示：系统未带出人群分类，先补勾「一般人群」")
+            selectCrowd("一般人群")
+            Thread.sleep(500)
+        }
+
+        val packages = resolveFamilyPackages(systemCrowds)
+        for (suffix in packages) {
+            if (!checkFamilyPackage(suffix)) {
+                log("提示：页面上未找到服务包「$FAMILY_PACKAGE_PREFIX$suffix」")
             }
         }
-        delay(500.milliseconds)
-        xpath("//*[text()='签约服务']").click()
-        delay(500.milliseconds)
-        xpath("//button[text()='签约(F1)']").click()
-        delay(500.milliseconds)
-        name("scDate").clear()
-        name("scDate").sendKeys(record.date)
-        clickByPossibleXpathList(
-            listOf(
-                "/html/body/div[12]/div[2]/div[1]/div/div/div/div/div/div/div[3]/div[2]/div/div[4]/div[2]/div[1]/div/div/div/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div[2]/div/div[1]/div[1]/div[1]/div/table/thead/tr/td[1]/div/div",
-                "/html/body/div[11]/div[2]/div[1]/div/div/div/div/div/div/div[3]/div[2]/div/div[4]/div[2]/div[1]/div/div/div/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div[2]/div/div[1]/div[1]/div[1]/div/table/thead/tr/td[1]/div/div",
-                "/html/body/div[10]/div[2]/div[1]/div/div/div/div/div/div/div[3]/div[2]/div/div[4]/div[2]/div[1]/div/div/div/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div/div[2]/div/div/div/div[2]/div[1]/div/div/div[2]/div/div[1]/div[1]/div[1]/div/table/thead/tr/td[1]/div/div"
-            )
-        )
-        delay(500.milliseconds)
-        firstByXpath("//button[text()='保存(F1)']")?.click()
-        delay(500.milliseconds)
-        xpath("//button[text()='是']").click()
-        delay(1000.milliseconds)
-        id("CLOSE").click()
+        log("已勾选服务包：${packages.joinToString("、")}（${packageFooterText()}）")
+
+        setSignDate(record.signDate)
+        saveSignAndClose()
     }
 
     private suspend fun WebDriver.prepareImport() {
         loginHealthSystem(params.username, params.password)
-        gotoContractRecordListPage()
+        gotoContractSignRecordList()
     }
 }
