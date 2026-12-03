@@ -70,6 +70,7 @@ core/         # 业务核心（含少量单元测试）
     config/                      # AppPreferences（java.util.prefs 持久化）、站点 URL 常量
     excel/                       # 行模型 XxxRecord + Row → Record 映射（ExcelRowMapper.kt）
     extension/                   # Flow、Retry 等扩展
+    task/                        # HealthExcelProgressTask、单条失败统一出口 emitRecordFailure
     logging/AppLog.kt            # 全局 logger（SLF4J + Logback，写 ~/.healthsystemautohelper/yyyy-MM-dd.log，按天滚动保留 30 天）
 excel/        # Apache POI 封装：readExcel(path)、Row.get(oneBasedColumn) 等
 webdriver/    # 自研 Selenium DSL：webDriver {} builder + WebDriver 扩展函数
@@ -108,7 +109,7 @@ webdriver/    # 自研 Selenium DSL：webDriver {} builder + WebDriver 扩展函
 4. **数据模型**：在 `core/excel/` 新增 `XxxRecord` 与 `Row.toXxxRecord()`，并注册到 `ExcelRowMapper.kt`。注意 `excel` 模块的 `Row.get(column)` 是 **1-based 列号**。
 5. **页面接入**：在 [TaskMode.kt](composeApp/src/jvmMain/kotlin/tech/kotlinhero/autohelper/ui/page/TaskMode.kt) 增加任务卡片（参考 `UserExcelTaskStartCard` / `TaskModeItem`），在 [TaskExecuteViewModel.kt](composeApp/src/jvmMain/kotlin/tech/kotlinhero/autohelper/ui/viewmodel/TaskExecuteViewModel.kt) 增加 `startXxxTask(params)`，统一走 `startIndexLogTask(...)`，无需自己维护进度流。
 6. **配置**：账号密码、Chrome 路径等通过 `core/config/AppPreferences.kt`（`java.util.prefs`）读写；默认站点在 `HEALTH_SYSTEM_WEBSITE_URL`。新增配置项要在 `AppSettings`/相关 Config 接口与设置页同步。
-7. **日志**：任务日志统一 `emitLog`；全局未捕获异常由 `main.kt` 的 logger 写入 `~/.healthsystemautohelper/yyyy-MM-dd.log`（SLF4J + Logback，按天滚动）。单条记录失败会被任务捕获后继续跑，必须同时调用 `core/logging` 的 `logTaskFailure(taskDescription, "第N条 记录标识", e)`，把异常与堆栈落盘。
+7. **日志**：任务日志统一 `emitLog`；全局未捕获异常由 `main.kt` 的 logger 写入 `~/.healthsystemautohelper/yyyy-MM-dd.log`（SLF4J + Logback，按天滚动）。单条记录失败会被任务捕获后继续跑，统一调用 `core/task` 的 `emitRecordFailure(taskDescription, 第N条, 记录标识, e)`：它同时写界面日志和文件日志（含堆栈），新增任务不要只 `emitLog`。
 
 ### WebDriver 使用方式
 

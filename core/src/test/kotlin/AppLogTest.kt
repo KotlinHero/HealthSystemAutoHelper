@@ -27,7 +27,8 @@ class AppLogTest {
         val context = LoggerContext()
         try {
             configureLogback(context, directory)
-            context.getLogger("test").info("按日期命名测试")
+            // 应用 logger 放开到 INFO；root 只保留 WARN，避免依赖库刷屏
+            context.getLogger("AutoHelper").info("按日期命名测试")
             context.stop()
             val file = File(directory, "${LocalDate.now()}.log")
             assertTrue(file.exists(), "活动日志应使用日期编号：${file.name}")

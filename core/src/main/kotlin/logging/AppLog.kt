@@ -35,7 +35,13 @@ class AppLogger internal constructor(private val delegate: Slf4jLogger) {
 
 /** 全局日志。首次使用时完成 Logback 配置，之后直接复用。 */
 val logger: AppLogger by lazy {
-    configureLogback(LoggerFactory.getILoggerFactory() as? LoggerContext, appLogDirectory())
+    runCatching {
+        configureLogback(LoggerFactory.getILoggerFactory() as? LoggerContext, appLogDirectory())
+    }.onFailure {
+        // 日志初始化失败不能影响主流程，退回 SLF4J 默认行为（通常是控制台）
+        System.err.println("日志初始化失败：${it.message}")
+        it.printStackTrace()
+    }
     AppLogger(LoggerFactory.getLogger(LOGGER_NAME))
 }
 
@@ -73,15 +79,18 @@ internal fun configureLogback(context: LoggerContext?, logDirectory: File) {
     if (context == null) return
     ensureDirectory(logDirectory)
 
-    context.reset()
-    context.start()
+    if (!context.isStarted) context.start()
     // 独立构造的 LoggerContext 默认没有 MDC 适配器，缺失时写文件会抛 NPE
     if (context.mdcAdapter == null) {
         context.mdcAdapter = LogbackMDCAdapter()
     }
 
     val root = context.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME)
-    root.level = Level.INFO
+    // 只接管 root 的 Appender：重复初始化（如热重载）时不会叠加多个文件写入
+    root.detachAndStopAllAppenders()
+    // 依赖库的 INFO 不进日志文件；AutoHelper 自己的日志单独放开到 INFO
+    root.level = Level.WARN
+    context.getLogger(LOGGER_NAME).level = Level.INFO
 
     val fileAppender = rollingFileAppender(context, logDirectory)
     if (fileAppender.isStarted) {
@@ -103,6 +112,8 @@ private fun rollingFileAppender(context: LoggerContext, logDirectory: File): Rol
     policy.fileNamePattern = File(logDirectory, "%d{yyyy-MM-dd}.log").absolutePath
     policy.maxHistory = LOG_MAX_HISTORY_DAYS
     policy.setTotalSizeCap(FileSize.valueOf(LOG_TOTAL_SIZE_CAP))
+    // 桌面程序通常每天启动一次，启动时顺手清掉超过保留期的旧文件
+    policy.isCleanHistoryOnStart = true
     policy.start()
     appender.rollingPolicy = policy
     appender.start()
@@ -122,6 +133,7 @@ private fun patternEncoder(context: LoggerContext): PatternLayoutEncoder {
     val encoder = PatternLayoutEncoder()
     encoder.context = context
     encoder.pattern = LOG_PATTERN
+    encoder.charset = Charsets.UTF_8
     encoder.start()
     return encoder
 }
