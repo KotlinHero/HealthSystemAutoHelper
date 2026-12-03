@@ -12,6 +12,8 @@ poi = "6.0.0"
 androidx-navigation = "2.10.0"
 changelog = "2.5.0"
 filekit = "0.17.1"
+slf4j = "2.0.18"
+logback = "1.5.38"
 koin = "4.2.2"
 arrow = "2.3.0.1"
 
@@ -44,6 +46,9 @@ poi = { module = "org.apache.poi:poi", version.ref = "poi" }
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
+
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }

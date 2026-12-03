@@ -10,6 +10,7 @@ import tech.kotlinhero.autohelper.core.business.loginHealthSystem
 import tech.kotlinhero.autohelper.core.excel.ContractRecord
 import tech.kotlinhero.autohelper.core.excel.toContractRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.task.emitRecordFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -40,7 +41,7 @@ class ContractImportTask(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        emitLog("导入失败：$currentDataIdentifier（${e.javaClass.simpleName}: ${e.message}）")
+                        emitRecordFailure(taskDescription, rowIndex + 1, currentDataIdentifier, e)
                         emitProgressUpdate(rowIndex + 1)
                         prepareImport()
                     }

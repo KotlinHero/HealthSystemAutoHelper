@@ -39,6 +39,7 @@ class HealthFormCreateTask(
             ),
             excelRowMapper = HealthFormCreateRowMapper(),
             excelFilePath = excelFilePath,
+            taskDescription = taskDescription,
             onlyRows = onlyRows
         ).execute().onCompletion {
             driver.quit()

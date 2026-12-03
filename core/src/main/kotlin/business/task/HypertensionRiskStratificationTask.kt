@@ -12,6 +12,7 @@ import tech.kotlinhero.autohelper.core.business.loginHealthSystem
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
 import tech.kotlinhero.autohelper.core.task.HealthRecordDescription
 import tech.kotlinhero.autohelper.core.task.SimpleRecordDescription
+import tech.kotlinhero.autohelper.core.task.emitRecordFailure
 import tech.kotlinhero.autohelper.excel.get
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
@@ -43,7 +44,7 @@ class HypertensionRiskStratificationTask(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    emitLog("导入失败:${record.id}-${record.name}（${e.javaClass.simpleName}: ${e.message}）")
+                    emitRecordFailure(taskDescription, index + 1, "${record.id}-${record.name}", e)
                     emitProgressUpdate(index + 1)
                     prepareImport()
                 }
