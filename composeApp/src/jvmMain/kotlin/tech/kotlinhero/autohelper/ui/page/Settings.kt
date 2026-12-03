@@ -32,6 +32,8 @@ import tech.kotlinhero.autohelper.core.config.AppPreferences
 import tech.kotlinhero.autohelper.core.config.AppSettings
 import tech.kotlinhero.autohelper.core.config.HEALTH_SYSTEM_WEBSITE_URL
 import tech.kotlinhero.autohelper.core.extension.ignoreFailure
+import tech.kotlinhero.autohelper.core.logging.appLogFile
+import tech.kotlinhero.autohelper.core.logging.ensureLogDirectory
 import tech.kotlinhero.autohelper.ui.component.AppButton
 import tech.kotlinhero.autohelper.ui.component.AppTextField
 import tech.kotlinhero.autohelper.ui.component.BrandMark
@@ -99,7 +101,7 @@ fun SettingsPage() {
                 )
             }
 
-            Section("运行日志", "未捕获的异常会写进这个文件，超过 1 MB 自动轮转。反馈问题时请附上最后一段。") {
+            Section("运行日志", "任务运行中的异常（含单条记录失败）都会写进这个文件，超过 1 MB 自动轮转。反馈问题时请附上最后一段。") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AppTextField(
                         value = logFilePath(),
@@ -181,11 +183,12 @@ private fun PathField(
     }
 }
 
-private fun logFilePath(): String = File(System.getProperty("user.home"), "AuthHelper.log").absolutePath
+private fun logFilePath(): String = appLogFile().absolutePath
 
 private fun openLogFolder() {
     ignoreFailure {
-        Desktop.getDesktop().open(File(System.getProperty("user.home")))
+        val directory = ensureLogDirectory() ?: return@ignoreFailure
+        Desktop.getDesktop().open(directory)
     }
 }
 

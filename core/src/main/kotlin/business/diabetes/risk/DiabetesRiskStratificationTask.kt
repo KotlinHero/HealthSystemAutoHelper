@@ -32,6 +32,7 @@ class DiabetesRiskStratificationTask(
             ),
             excelRowMapper = diabetesRecordMapper(),
             excelFilePath = excelFilePath,
+            taskDescription = taskDescription,
             onlyRows = onlyRows
         ).execute().onCompletion {
             driver.quit()

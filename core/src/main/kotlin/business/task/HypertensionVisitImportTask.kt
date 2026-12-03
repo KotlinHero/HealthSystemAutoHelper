@@ -12,6 +12,7 @@ import tech.kotlinhero.autohelper.core.excel.nextVisitDate
 import tech.kotlinhero.autohelper.core.excel.toHypertensionVisitRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
 import tech.kotlinhero.autohelper.core.extension.ignoreFailure
+import tech.kotlinhero.autohelper.core.logging.logTaskFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -43,6 +44,7 @@ class HypertensionVisitImportTask(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        logTaskFailure(taskDescription, "第${rowIndex + 1}条 $currentDataIdentifier", e)
                         emitLog("导入失败：$currentDataIdentifier（${e.javaClass.simpleName}: ${e.message}）")
                         emitProgressUpdate(rowIndex + 1)
                         prepareImport()

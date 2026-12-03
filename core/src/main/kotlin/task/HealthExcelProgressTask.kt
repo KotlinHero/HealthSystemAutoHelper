@@ -8,6 +8,7 @@ import org.openqa.selenium.WebDriver
 import tech.kotlinhero.autohelper.core.*
 import tech.kotlinhero.autohelper.core.excel.ExcelRowMapper
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.logging.logTaskFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.use
 
@@ -20,6 +21,7 @@ class HealthExcelListProgressTask<T : HealthRecordDescription>(
     private val importer: HealthRecordImporter<T>,
     private val excelRowMapper: ExcelRowMapper<T>,
     private val excelFilePath: String,
+    private val taskDescription: String,
     private val onlyRows: List<Int>? = null
 ) : IndependentTask<Flow<TaskProgress>> {
 
@@ -37,6 +39,7 @@ class HealthExcelListProgressTask<T : HealthRecordDescription>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    logTaskFailure(taskDescription, "第${index + 1}条 ${record.recordDescription}", e)
                     emitLog("导入失败: ${record.recordDescription}（${e.javaClass.simpleName}: ${e.message}）")
                     emitProgressUpdate(index + 1)
                     importer.prepareImport()

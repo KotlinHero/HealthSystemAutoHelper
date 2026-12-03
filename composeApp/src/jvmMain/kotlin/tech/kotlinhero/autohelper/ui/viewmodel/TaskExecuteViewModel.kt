@@ -12,7 +12,8 @@ import tech.kotlinhero.autohelper.core.ProgressTask
 import tech.kotlinhero.autohelper.core.TaskProgress
 import tech.kotlinhero.autohelper.core.TaskState
 import tech.kotlinhero.autohelper.core.extension.ignoreFailure
-import tech.kotlinhero.autohelper.logger
+import tech.kotlinhero.autohelper.core.logging.appLogFile
+import tech.kotlinhero.autohelper.core.logging.logger
 import tech.kotlinhero.autohelper.ui.task.TaskCatalog
 import tech.kotlinhero.autohelper.ui.task.TaskCredentialsStore
 import tech.kotlinhero.autohelper.ui.task.TaskDefinition
@@ -146,6 +147,10 @@ class TaskExecuteViewModel : ViewModel() {
         _finishCount.value = 0
         _runStartedAt.value = startedAt
         _lastLaunch.value = LastLaunch(definition, params)
+        logger.info(
+            "任务开始：${definition.title}，Excel=${params.excelPath}" +
+                (params.onlyRows?.takeIf { it.isNotEmpty() }?.let { "，补录行=$it" } ?: ""),
+        )
         currentJob = viewModelScope.launch {
             var state = TaskState.Finished
             try {
@@ -171,13 +176,17 @@ class TaskExecuteViewModel : ViewModel() {
             } catch (e: Exception) {
                 logger.log(Level.SEVERE, "任务执行失败：${definition.title}", e)
                 appendSystemLog(e.message?.takeIf { it.isNotBlank() } ?: "任务执行异常：${e.javaClass.simpleName}", LogLevel.Err)
-                appendSystemLog("堆栈已写入 ~/AuthHelper.log", LogLevel.Neutral)
+                appendSystemLog("堆栈已写入 ${appLogFile().absolutePath}", LogLevel.Neutral)
                 state = TaskState.Failed
             } finally {
                 _taskState.value = state
                 _activeRow.value = null
                 _runStartedAt.value = null
                 recordHistory(definition, params, startedAt)
+                logger.info(
+                    "任务结束：${definition.title}，状态=$state，总数=${_totalCount.value}，" +
+                        "已处理=${_finishCount.value}，失败=${_failures.value.size}",
+                )
                 currentJob = null
             }
         }
