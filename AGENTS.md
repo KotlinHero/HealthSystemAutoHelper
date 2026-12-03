@@ -9,7 +9,7 @@
 ## 1. 项目是什么
 
 - **卫生信息系统自动助手（AutoHelper）**：Windows 桌面端 Kotlin Multiplatform（Compose Multiplatform，仅 JVM/Desktop）应用，包名 `tech.kotlinhero.autohelper`。
-- 通过 Selenium 驱动 Chrome 自动登录基层卫生信息系统（`http://60.204.158.212:30050/lsehr/index.html`，可配置），把 Excel 中的数据批量录入系统：
+- 通过 Selenium 驱动 Chrome 自动登录基层卫生信息系统（`http://117.72.201.17:40010/lsehr/index.html`，可配置），把 Excel 中的数据批量录入系统：
   - 高血压 / 糖尿病随访导入
   - 高血压 / 糖尿病风险分层
   - 签约服务导入与保存

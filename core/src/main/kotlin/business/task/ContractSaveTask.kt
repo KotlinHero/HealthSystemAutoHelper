@@ -5,7 +5,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import org.openqa.selenium.WebDriver
 import tech.kotlinhero.autohelper.core.*
-import tech.kotlinhero.autohelper.core.business.contract.*
 import tech.kotlinhero.autohelper.core.business.loginHealthSystem
 import tech.kotlinhero.autohelper.core.excel.toContractRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
@@ -63,5 +62,26 @@ class ContractSaveTask(
     private suspend fun WebDriver.prepareImport() {
         loginHealthSystem(params.username, params.password)
         gotoContractRecordListPage()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 旧链路（旧系统入口）：「档案保存」仍在使用，待新入口验证后一并迁移
+// ---------------------------------------------------------------------------
+
+/** 旧列表入口：登录后从「健康档案」模块进入签约记录列表。 */
+private fun WebDriver.gotoContractRecordListPage() {
+    id("HR").click()
+    id("WL_module_B08").click()
+    allByCss("img.x-form-trigger.x-form-arrow-trigger").getOrNull(0)?.click()
+    css("html > body > div:nth-of-type(8) > div > div:nth-of-type(7)").click()
+}
+
+/** 旧列表检索：在列表页的身份证检索框查人并双击结果。 */
+private fun WebDriver.searchContractRecord(recordId: String) {
+    name("idCard").clearSendKeys(recordId)
+    css("button.x-btn-text.query").click()
+    doubleClick {
+        css("table[class='x-grid3-row-table']")
     }
 }
