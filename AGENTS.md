@@ -144,7 +144,7 @@ webDriver { chrome { driver(driverPath); binary(browserBinaryPath); silent() } }
 - `composeApp` 的 `commonMain` 为空：桌面专有代码全部放 `jvmMain`，Compose 资源放 `src/jvmMain/composeResources/`。
 - [composeApp/build.gradle.kts](composeApp/build.gradle.kts) 的 `afterEvaluate { ... packageMsi ... }` 会用 `cmd /c start explorer` 打开产物目录，非 Windows 平台打包时需留意。
 - Compose 依赖使用版本目录里的显式坐标：`commonMain` 用 `libs.compose.runtime/foundation/material3/material.icons.extended/ui/components.resources/ui.tooling.preview`；`jvmMain` 用 `libs.compose.desktop`（= `desktop-jvm-windows-x64`，含 skiko native）。插件提供的 `compose.*` 访问器自 CMP 1.10 起已废弃，不要再使用，也不要恢复旧的 `exclude(material-desktop)` 写法。
-- 测试覆盖很少：`core` 只有少量纯单元测试（如 `RetryRowsTest`、`AppLogTest`），`composeApp:jvmTest` 仅一个冒烟测试。新增测试请写纯单元测试，不要依赖本机桌面 Excel 文件或 chromedriver（历史上这类测试在 CI/他机必然失败）。
+- 测试覆盖很少：`core` 只有少量纯单元测试（如 `RetryRowsTest`、`AppLogTest`、`RecordFailureTest`），`composeApp:jvmTest` 仅一个冒烟测试。新增测试请写纯单元测试，不要依赖本机桌面 Excel 文件或 chromedriver（历史上这类测试在 CI/他机必然失败）。
 - 任务执行依赖本机 Chrome 与 chromedriver 路径（设置页 `Settings.kt` → `AppPreferences.chromeBinaryPath/chromeDriverPath`）；打包时驱动放在 `composeApp/bin/common/` 深层目录由程序查找。
 - 无 CI：合并前必须本地跑第 8 节的检查清单。
 - 构建脚本中出现 `w:` 警告即视为回归；`--warning-mode all` 下应为 0 告警（当前基线）。

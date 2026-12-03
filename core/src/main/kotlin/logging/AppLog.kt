@@ -21,14 +21,22 @@ import org.slf4j.LoggerFactory
  * 底层用 SLF4J + Logback：按天滚动、按天数保留由 Logback 负责，
  * 这里只保留业务代码需要的 info/warn/error，避免日志实现泄漏到上层。
  */
-class AppLogger internal constructor(private val delegate: Slf4jLogger) {
-    fun info(message: String) = delegate.info(message)
+interface AppLogger {
+    fun info(message: String)
 
-    fun warn(message: String, throwable: Throwable? = null) {
+    fun warn(message: String, throwable: Throwable? = null)
+
+    fun error(message: String, throwable: Throwable? = null)
+}
+
+private class Slf4jAppLogger(private val delegate: Slf4jLogger) : AppLogger {
+    override fun info(message: String) = delegate.info(message)
+
+    override fun warn(message: String, throwable: Throwable?) {
         if (throwable == null) delegate.warn(message) else delegate.warn(message, throwable)
     }
 
-    fun error(message: String, throwable: Throwable? = null) {
+    override fun error(message: String, throwable: Throwable?) {
         if (throwable == null) delegate.error(message) else delegate.error(message, throwable)
     }
 }
@@ -42,7 +50,7 @@ val logger: AppLogger by lazy {
         System.err.println("日志初始化失败：${it.message}")
         it.printStackTrace()
     }
-    AppLogger(LoggerFactory.getLogger(LOGGER_NAME))
+    Slf4jAppLogger(LoggerFactory.getLogger(LOGGER_NAME))
 }
 
 /** 日志目录：`<用户目录>/.healthsystemautohelper` */
@@ -65,8 +73,13 @@ fun ensureLogDirectory(): File? = ensureDirectory(appLogDirectory())
  * 这类异常会被任务捕获后继续处理下一行，属于运行期错误而不是未捕获异常，
  * 因此必须主动落盘，并保留堆栈供反馈问题时排查。
  */
-fun logTaskFailure(taskDescription: String, rowLabel: String, throwable: Throwable) {
-    logger.warn("$taskDescription · $rowLabel", throwable)
+fun logTaskFailure(
+    taskDescription: String,
+    rowLabel: String,
+    throwable: Throwable,
+    appLogger: AppLogger = logger,
+) {
+    appLogger.warn("$taskDescription · $rowLabel", throwable)
 }
 
 /**
