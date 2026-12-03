@@ -11,6 +11,7 @@ import tech.kotlinhero.autohelper.core.excel.HypertensionRecord
 import tech.kotlinhero.autohelper.core.excel.nextVisitDate
 import tech.kotlinhero.autohelper.core.excel.toHypertensionVisitRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -62,7 +63,7 @@ class HypertensionVisitImportTask(
         allByCss("td.x-grid3-col.x-grid3-cell.x-grid3-td-0.x-grid3-cell-first").find { element ->
             element.findElement { xpath("./div") }.text == visitRecord.planDate
         }?.click()
-        runCatching {
+        ignoreFailure {
             xpath("//*[text() = '确定']").click()
         }
         css("[name*='visitDate']").clearSendKeys(visitRecord.visitDate)
@@ -111,7 +112,7 @@ class HypertensionVisitImportTask(
         ).click()
         css("input[type='radio'][name^='obeyDoctor_'][value='${visitRecord.obeyDoctor.toOption()}']").click()
         css("input[type='radio'][name^='medicine_'][value='${visitRecord.medicine.toOption()}']").click()
-        runCatching {
+        ignoreFailure {
             css("input[type='radio'][name^='medicineBadEffect_'][value='n']").click()
         }
         css("input[type='radio'][name^='visitEvaluate_'][value='${visitRecord.visitEvaluate.toOption()}']").click()
@@ -141,7 +142,7 @@ class HypertensionVisitImportTask(
             xpath("//*[text() = '确定(F1)']")
         }[1].click()
         delay(2500.milliseconds)
-        runCatching {
+        ignoreFailure {
             xpath("//*[text() = '确定']").click()
         }
         css("button[id='CLOSE']").click()

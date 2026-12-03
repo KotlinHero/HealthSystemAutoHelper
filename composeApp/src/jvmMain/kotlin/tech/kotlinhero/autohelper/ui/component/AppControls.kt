@@ -25,9 +25,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
@@ -37,10 +42,13 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,11 +62,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collect
 import tech.kotlinhero.autohelper.ui.theme.AppColors
 import tech.kotlinhero.autohelper.ui.theme.AppShapes
 import tech.kotlinhero.autohelper.ui.theme.AppType
@@ -242,6 +250,21 @@ fun AppTextField(
 ) {
     var focused by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf(false) }
+    val textState = rememberTextFieldState(value)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (textState.text.toString() != value) {
+            textState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(textState) {
+        snapshotFlow { textState.text.toString() }.collect { newText ->
+            if (newText != latestValue) {
+                latestOnValueChange(newText)
+            }
+        }
+    }
     val hover = rememberHoverState()
     val borderColor = when {
         disabled -> AppColors.Line
@@ -286,22 +309,42 @@ fun AppTextField(
                 if (value.isEmpty() && placeholder.isNotEmpty()) {
                     Text(placeholder, style = textStyle, color = AppColors.Ink3, maxLines = 1)
                 }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(AppColors.Brand),
-                    singleLine = true,
-                    readOnly = readOnly,
-                    enabled = !disabled,
-                    visualTransformation = if (password && !revealed) PasswordVisualTransformation() else VisualTransformation.None,
-                    keyboardOptions = KeyboardOptions(imeAction = imeAction),
-                    keyboardActions = KeyboardActions(onDone = { onDone() }),
-                    interactionSource = hover.interactionSource,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused },
-                )
+                val fieldModifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                val keyboardAction = KeyboardActionHandler { performDefaultAction ->
+                    if (imeAction == ImeAction.Done) onDone() else performDefaultAction()
+                }
+                if (password) {
+                    BasicSecureTextField(
+                        state = textState,
+                        textStyle = textStyle,
+                        cursorBrush = SolidColor(AppColors.Brand),
+                        readOnly = readOnly,
+                        enabled = !disabled,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (revealed) KeyboardType.PasswordVisible else KeyboardType.Password,
+                            imeAction = imeAction,
+                        ),
+                        onKeyboardAction = keyboardAction,
+                        interactionSource = hover.interactionSource,
+                        textObfuscationMode = if (revealed) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+                        modifier = fieldModifier,
+                    )
+                } else {
+                    BasicTextField(
+                        state = textState,
+                        textStyle = textStyle,
+                        cursorBrush = SolidColor(AppColors.Brand),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        readOnly = readOnly,
+                        enabled = !disabled,
+                        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+                        onKeyboardAction = keyboardAction,
+                        interactionSource = hover.interactionSource,
+                        modifier = fieldModifier,
+                    )
+                }
             }
             if (password && !readOnly) {
                 val tip = if (revealed) "隐藏密码" else "显示密码"

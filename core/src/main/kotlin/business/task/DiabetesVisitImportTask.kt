@@ -11,6 +11,7 @@ import tech.kotlinhero.autohelper.core.excel.DiabetesRecord
 import tech.kotlinhero.autohelper.core.excel.nextVisitDate
 import tech.kotlinhero.autohelper.core.excel.toDiabetesRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -104,7 +105,7 @@ class DiabetesVisitImportTask(
         css("input[id^='psychologyChange_'][value='${visitRecord.psychologyChange.toOption()}']").click()
         css("input[id^='obeyDoctor_'][value='${visitRecord.obeyDoctor.toOption()}']").click()
         css("input[id^='medicine_'][value='${visitRecord.medicine.toOption()}']").click()
-        runCatching {
+        ignoreFailure {
             css("input[type='radio'][name^='medicineBadEffect_'][value='n']").click()
         }
         css("input[type='radio'][id^='visitType_'][value='${visitRecord.visitType.toOption()}']").click()
@@ -140,7 +141,7 @@ class DiabetesVisitImportTask(
             xpath("//*[text() = '确定(F1)']")
         }[1].click()
         delay(300.milliseconds)
-        runCatching {
+        ignoreFailure {
             xpath("//*[text() = '取消(F2)']").click()
         }
         delay(300.milliseconds)
