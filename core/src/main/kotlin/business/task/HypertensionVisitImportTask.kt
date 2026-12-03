@@ -1,5 +1,6 @@
 package tech.kotlinhero.autohelper.core.business.task
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import org.openqa.selenium.WebDriver
@@ -10,6 +11,7 @@ import tech.kotlinhero.autohelper.core.excel.HypertensionRecord
 import tech.kotlinhero.autohelper.core.excel.nextVisitDate
 import tech.kotlinhero.autohelper.core.excel.toHypertensionVisitRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -26,27 +28,25 @@ class HypertensionVisitImportTask(
             readExcel(params.excelPath) {
                 val sheet = getSheetAt(1)
                 val headRowCount = 1
-                emitTotalCount(sheet.lastRowNum)
+                val rows = sheet.drop(headRowCount).toList().selectRows(params.onlyRows)
+                emitTotalCount(rows.size)
                 emitLog("正在登录系统准备导入")
                 prepareImport()
-                sheet.drop(headRowCount).forEachIndexed { rowIndex, row ->
+                rows.forEachIndexed { rowIndex, row ->
                     val visitRecord = row.toHypertensionVisitRecord()
                     val currentDataIdentifier = "${visitRecord.name}-${visitRecord.id}"
                     emitLog("开始导入：$currentDataIdentifier")
-                    runCatching {
+                    try {
                         importHyperVisitRecord(visitRecord)
-                    }.fold(
-                        onSuccess = {
-                            emitLog("导入成功：$currentDataIdentifier")
-                            emitProgressUpdate(rowIndex + 1)
-                        },
-                        onFailure = {
-                            emitLog("导入失败：$currentDataIdentifier")
-                            it.printStackTrace()
-                            emitProgressUpdate(rowIndex + 1)
-                            prepareImport()
-                        }
-                    )
+                        emitLog("导入成功：$currentDataIdentifier")
+                        emitProgressUpdate(rowIndex + 1)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emitLog("导入失败：$currentDataIdentifier（${e.javaClass.simpleName}: ${e.message}）")
+                        emitProgressUpdate(rowIndex + 1)
+                        prepareImport()
+                    }
                 }
             }
         }
@@ -63,7 +63,7 @@ class HypertensionVisitImportTask(
         allByCss("td.x-grid3-col.x-grid3-cell.x-grid3-td-0.x-grid3-cell-first").find { element ->
             element.findElement { xpath("./div") }.text == visitRecord.planDate
         }?.click()
-        runCatching {
+        ignoreFailure {
             xpath("//*[text() = '确定']").click()
         }
         css("[name*='visitDate']").clearSendKeys(visitRecord.visitDate)
@@ -112,7 +112,7 @@ class HypertensionVisitImportTask(
         ).click()
         css("input[type='radio'][name^='obeyDoctor_'][value='${visitRecord.obeyDoctor.toOption()}']").click()
         css("input[type='radio'][name^='medicine_'][value='${visitRecord.medicine.toOption()}']").click()
-        runCatching {
+        ignoreFailure {
             css("input[type='radio'][name^='medicineBadEffect_'][value='n']").click()
         }
         css("input[type='radio'][name^='visitEvaluate_'][value='${visitRecord.visitEvaluate.toOption()}']").click()
@@ -142,7 +142,7 @@ class HypertensionVisitImportTask(
             xpath("//*[text() = '确定(F1)']")
         }[1].click()
         delay(2500.milliseconds)
-        runCatching {
+        ignoreFailure {
             xpath("//*[text() = '确定']").click()
         }
         css("button[id='CLOSE']").click()

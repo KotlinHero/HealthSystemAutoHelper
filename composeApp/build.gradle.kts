@@ -12,16 +12,15 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.materialIconsExtended)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.material.icons.extended)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.androidx.navigation)
 
             implementation(libs.filekit.dialogs.compose)
 
@@ -30,11 +29,8 @@ kotlin {
             implementation(libs.kotlin.test)
         }
         jvmMain.dependencies {
-            //仅使用material3
-            //排除material
-            implementation(compose.desktop.currentOs) {
-                exclude(group = "org.jetbrains.compose.material", module = "material-desktop")
-            }
+            // Compose Desktop：本仓库只发布 Windows x64，OS 专用聚合包内含 skiko native
+            implementation(libs.compose.desktop)
             implementation(libs.kotlinx.coroutinesSwing)
             implementation(projects.core)
         }
@@ -42,16 +38,52 @@ kotlin {
 }
 
 
+val appPackageName: String = providers.gradleProperty("app.package.name").get()
+val appVersion: String = providers.gradleProperty("app.version").get()
+val appBind: Boolean = providers.gradleProperty("app.bind").get().toBoolean()
+
+// 设置页「关于」显示的版本号：构建时从 gradle.properties 的 app.version 生成，避免两处硬编码版本
+abstract class GenerateAppInfo : DefaultTask() {
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val dir = outputDir.get().asFile.resolve("tech/kotlinhero/autohelper")
+        dir.mkdirs()
+        dir.resolve("AppInfo.kt").writeText(
+            """
+            |package tech.kotlinhero.autohelper
+            |
+            |/** 构建时写入的应用版本，供设置页「关于」显示 */
+            |object AppInfo {
+            |    const val version: String = "${version.get()}"
+            |}
+            |""".trimMargin(),
+        )
+    }
+}
+
+val generateAppInfo = tasks.register<GenerateAppInfo>("generateAppInfo") {
+    version.set(providers.gradleProperty("app.version"))
+    outputDir.set(layout.buildDirectory.dir("generated/appInfo/jvmMain/kotlin"))
+}
+kotlin.sourceSets.named("jvmMain") { kotlin.srcDir(layout.buildDirectory.dir("generated/appInfo/jvmMain/kotlin")) }
+tasks.matching { it.name.startsWith("compile") }.configureEach { dependsOn(generateAppInfo) }
+
 compose.desktop {
     application {
         mainClass = "tech.kotlinhero.autohelper.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = project.properties["app.package.name"].toString()
-            packageVersion = project.properties["app.version"].toString()
+            packageName = appPackageName
+            packageVersion = appVersion
             includeAllModules = true
-            if (project.properties["app.bind"].toString().toBoolean()) {
+            if (appBind) {
                 appResourcesRootDir.set(project.layout.projectDirectory.dir("bin"))
             }
             windows {

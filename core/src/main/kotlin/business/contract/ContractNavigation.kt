@@ -5,6 +5,7 @@ import org.openqa.selenium.JavascriptExecutor
 import org.openqa.selenium.Keys
 import org.openqa.selenium.WebDriver
 import org.openqa.selenium.WebElement
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.webdriver.*
 import java.time.Duration
 
@@ -84,7 +85,7 @@ fun WebDriver.selectCrowd(label: String) {
         Duration.ofSeconds(10)
     )
     clickElement(item)
-    runCatching { combo.sendKeys(Keys.ESCAPE) }
+    ignoreFailure { combo.sendKeys(Keys.ESCAPE) }
 }
 
 /**
@@ -200,25 +201,4 @@ private fun WebDriver.waitForPersonInfoRefresh(before: String, timeout: Duration
         Thread.sleep(200)
     }
     return false
-}
-
-// ---------------------------------------------------------------------------
-// 旧链路（旧系统入口）：仅 ContractSaveTask「档案保存」还在用，待确认后一并处理
-// ---------------------------------------------------------------------------
-
-@Deprecated("旧系统入口，新链路请用 gotoContractSignRecordList")
-fun WebDriver.gotoContractRecordListPage() {
-    id("HR").click()
-    id("WL_module_B08").click()
-    allByCss("img.x-form-trigger.x-form-arrow-trigger").getOrNull(0)?.click()
-    css("html > body > div:nth-of-type(8) > div > div:nth-of-type(7)").click()
-}
-
-@Deprecated("旧系统检索方式，新链路通过「个人基本信息查询」弹窗查人")
-fun WebDriver.searchContractRecord(recordId: String) {
-    name("idCard").clearSendKeys(recordId)
-    css("button.x-btn-text.query").click()
-    doubleClick {
-        css("table[class='x-grid3-row-table']")
-    }
 }

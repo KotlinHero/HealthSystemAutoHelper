@@ -1,14 +1,18 @@
 package tech.kotlinhero.autohelper.core
 
-import org.openqa.selenium.WebDriver
-import tech.kotlinhero.autohelper.webdriver.webDriver
-
-interface ImportTaskParam {
+/**
+ * 带 Excel 文件的导入任务参数。
+ *
+ * 浏览器相关信息复用 [BrowserDriverConfig]（`browserBinaryPath` / `driverPath`），
+ * 创建 WebDriver 直接使用 `BrowserDriverConfig.buildWebDriver()`，不再重复实现一份。
+ */
+interface ImportTaskParam : BrowserDriverConfig {
     val username: String
     val password: String
     val excelPath: String
-    val browserBinaryPath: String
-    val driverPath: String
+
+    /** 只处理这些数据行（从 1 开始，不含表头），用于补录上一轮未录入的记录；null 表示全部行 */
+    val onlyRows: List<Int>? get() = null
 }
 
 internal data class DefaultImportTaskParam(
@@ -16,7 +20,8 @@ internal data class DefaultImportTaskParam(
     override val driverPath: String,
     override val username: String,
     override val password: String,
-    override val excelPath: String
+    override val excelPath: String,
+    override val onlyRows: List<Int>? = null
 ) : ImportTaskParam
 
 fun importTaskParam(
@@ -24,21 +29,15 @@ fun importTaskParam(
     driverPath: String,
     username: String,
     password: String,
-    excelPath: String
+    excelPath: String,
+    onlyRows: List<Int>? = null
 ): ImportTaskParam {
     return DefaultImportTaskParam(
         browserBinaryPath,
         driverPath,
         username,
         password,
-        excelPath
+        excelPath,
+        onlyRows
     )
-}
-
-fun ImportTaskParam.buildWebDriver(): WebDriver = webDriver {
-    chrome {
-        driver(driverPath)
-        binary(browserBinaryPath)
-        silent()
-    }
 }

@@ -1,5 +1,6 @@
 package tech.kotlinhero.autohelper.core.business.task
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import org.openqa.selenium.WebDriver
 import tech.kotlinhero.autohelper.core.*
@@ -20,27 +21,30 @@ class ContractImportTask(
     override fun execute(): Flow<TaskProgress> = flowOnDefault {
         params.buildWebDriver().use {
             readExcel(params.excelPath) {
+                // 空身份证查询会命中列表第一人，先过滤；补录行号按过滤后的有效名单计
                 val records = getSheetAt(0)
                     .drop(1)
                     .map { it.toContractRecord() }
                     .filter { it.id.isNotBlank() }
+                    .selectRows(params.onlyRows)
                 emitTotalCount(records.size)
-                emitLog("共 ${records.size} 条签约名单，正在登录系统")
+                emitLog("共 ${records.size} 条签约名单")
+                emitLog("正在登录系统准备导入")
                 prepareImport()
                 records.forEachIndexed { index, record ->
                     val identifier = record.recordDescription
-                    emitLog("开始签约：$identifier")
-                    runCatching {
+                    emitLog("开始导入：$identifier")
+                    try {
                         importContractRecord(record) { message -> emitLog(message) }
-                    }.fold(
-                        onSuccess = { emitLog("签约成功：$identifier") },
-                        onFailure = {
-                            emitLog("签约失败：$identifier（${it.message}）")
-                            it.printStackTrace()
-                            prepareImport()
-                        }
-                    )
-                    emitProgressUpdate(index + 1)
+                        emitLog("导入成功：$identifier")
+                        emitProgressUpdate(index + 1)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emitLog("导入失败：$identifier（${e.javaClass.simpleName}: ${e.message}）")
+                        emitProgressUpdate(index + 1)
+                        prepareImport()
+                    }
                 }
             }
         }
