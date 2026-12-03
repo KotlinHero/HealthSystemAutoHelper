@@ -6,11 +6,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import java.awt.Dimension
-import java.util.logging.Level
+import tech.kotlinhero.autohelper.core.logging.appLogFile
+import tech.kotlinhero.autohelper.core.logging.logger
 
 fun main() {
+    // 每次启动写一条，既能确认日志文件可写，也方便反馈问题时对齐时间点
+    logger.info("应用启动：版本 ${AppInfo.version}，日志文件：${appLogFile().absolutePath}")
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-        logger.log(Level.SEVERE, "线程 ${thread.name} 未捕获异常", throwable)
+        logger.error("线程 ${thread.name} 未捕获异常", throwable)
         throwable.printStackTrace()
     }
 

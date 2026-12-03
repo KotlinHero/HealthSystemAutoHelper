@@ -9,6 +9,7 @@ import tech.kotlinhero.autohelper.core.business.loginHealthSystem
 import tech.kotlinhero.autohelper.core.excel.ContractRecord
 import tech.kotlinhero.autohelper.core.excel.toContractRecord
 import tech.kotlinhero.autohelper.core.extension.flowOnDefault
+import tech.kotlinhero.autohelper.core.task.emitRecordFailure
 import tech.kotlinhero.autohelper.excel.readExcel
 import tech.kotlinhero.autohelper.webdriver.*
 
@@ -41,7 +42,7 @@ class ContractImportTask(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        emitLog("导入失败：$identifier（${e.javaClass.simpleName}: ${e.message}）")
+                        emitRecordFailure(taskDescription, index + 1, identifier, e)
                         emitProgressUpdate(index + 1)
                         prepareImport()
                     }

@@ -31,6 +31,8 @@
 | Gradle Wrapper | 9.9.3 |
 | JDK Toolchain | 17（`jvmToolchain(17)`，foojay resolver 可自动下载） |
 | Selenium | 4.54.0 |
+| SLF4J | 2.0.18 |
+| Logback | 1.5.38 |
 | Apache POI | 6.0.0 |
 | kotlinx-coroutines | 1.11.0 |
 | androidx lifecycle | 2.11.0 |
@@ -52,8 +54,7 @@
 ```
 composeApp/   # Compose 桌面 UI（仅 jvmMain 有代码，commonMain 为空，勿把桌面代码放 commonMain）
   src/jvmMain/kotlin/tech/kotlinhero/autohelper/
-    main.kt                      # Window 入口 + 未捕获异常处理
-    Logging.kt                   # 全局 logger（写 ~/AuthHelper.log，超过 1MB 轮转为 .1/.2）
+    main.kt                      # Window 入口 + 未捕获异常处理 + 启动日志
     App.kt                       # NavigationRail + NavHost 外壳
     ui/page/                     # TaskMode / TaskExecute / TaskHistory / Settings
     ui/route/Router.kt           # NavigationRouter 路由枚举
@@ -61,7 +62,7 @@ composeApp/   # Compose 桌面 UI（仅 jvmMain 有代码，commonMain 为空，
     ui/theme/DynamicConfigTheme.kt
   src/jvmMain/composeResources/drawable/app.ico   # 打包图标
   bin/common/                    # 打包资源（chromedriver.exe、chrome-headless-shell.exe，见 bin/common/readme.md）
-core/         # 业务核心（无测试源）
+core/         # 业务核心（含少量单元测试）
   src/main/kotlin/
     Task.kt / ProgressTask.kt / TaskState.kt / ImportTaskParam.kt   # 任务框架
     BrowserDriverConfig.kt / HealthSystemAuthentication.kt
@@ -69,6 +70,8 @@ core/         # 业务核心（无测试源）
     config/                      # AppPreferences（java.util.prefs 持久化）、站点 URL 常量
     excel/                       # 行模型 XxxRecord + Row → Record 映射（ExcelRowMapper.kt）
     extension/                   # Flow、Retry 等扩展
+    task/                        # HealthExcelProgressTask、单条失败统一出口 emitRecordFailure
+    logging/AppLog.kt            # 全局 logger（SLF4J + Logback，写 ~/.healthsystemautohelper/yyyy-MM-dd.log，按天滚动保留 30 天）
 excel/        # Apache POI 封装：readExcel(path)、Row.get(oneBasedColumn) 等
 webdriver/    # 自研 Selenium DSL：webDriver {} builder + WebDriver 扩展函数
 ```
@@ -82,7 +85,7 @@ webdriver/    # 自研 Selenium DSL：webDriver {} builder + WebDriver 扩展函
 .\gradlew.bat :composeApp:hotRunJvm           # 热重载运行（hotReloadJvmMain 用于手动推送热替换）
 .\gradlew.bat build                           # 全量构建
 .\gradlew.bat :core:compileKotlin :webdriver:compileKotlin :excel:compileKotlin :composeApp:compileKotlinJvm --warning-mode all   # 提交前编译自检，必须 0 告警
-.\gradlew.bat :core:test :composeApp:jvmTest  # 测试（core 目前无测试源，composeApp 仅 1 个冒烟测试）
+.\gradlew.bat :core:test :composeApp:jvmTest  # 测试（core 为少量纯单元测试，composeApp 仅 1 个冒烟测试）
 .\gradlew.bat :composeApp:packageMsi          # 打 MSI（需完整 JDK 且带 jmods，见下）
 .\gradlew.bat :composeApp:createDistributable # 生成 app image
 ```
@@ -106,7 +109,7 @@ webdriver/    # 自研 Selenium DSL：webDriver {} builder + WebDriver 扩展函
 4. **数据模型**：在 `core/excel/` 新增 `XxxRecord` 与 `Row.toXxxRecord()`，并注册到 `ExcelRowMapper.kt`。注意 `excel` 模块的 `Row.get(column)` 是 **1-based 列号**。
 5. **页面接入**：在 [TaskMode.kt](composeApp/src/jvmMain/kotlin/tech/kotlinhero/autohelper/ui/page/TaskMode.kt) 增加任务卡片（参考 `UserExcelTaskStartCard` / `TaskModeItem`），在 [TaskExecuteViewModel.kt](composeApp/src/jvmMain/kotlin/tech/kotlinhero/autohelper/ui/viewmodel/TaskExecuteViewModel.kt) 增加 `startXxxTask(params)`，统一走 `startIndexLogTask(...)`，无需自己维护进度流。
 6. **配置**：账号密码、Chrome 路径等通过 `core/config/AppPreferences.kt`（`java.util.prefs`）读写；默认站点在 `HEALTH_SYSTEM_WEBSITE_URL`。新增配置项要在 `AppSettings`/相关 Config 接口与设置页同步。
-7. **日志**：任务日志统一 `emitLog`；全局未捕获异常由 `main.kt` 的 logger 写入 `~/AuthHelper.log`。
+7. **日志**：任务日志统一 `emitLog`；全局未捕获异常由 `main.kt` 的 logger 写入 `~/.healthsystemautohelper/yyyy-MM-dd.log`（SLF4J + Logback，按天滚动）。单条记录失败会被任务捕获后继续跑，统一调用 `core/task` 的 `emitRecordFailure(taskDescription, 第N条, 记录标识, e)`：它同时写界面日志和文件日志（含堆栈），新增任务不要只 `emitLog`。
 
 ### WebDriver 使用方式
 
@@ -141,7 +144,7 @@ webDriver { chrome { driver(driverPath); binary(browserBinaryPath); silent() } }
 - `composeApp` 的 `commonMain` 为空：桌面专有代码全部放 `jvmMain`，Compose 资源放 `src/jvmMain/composeResources/`。
 - [composeApp/build.gradle.kts](composeApp/build.gradle.kts) 的 `afterEvaluate { ... packageMsi ... }` 会用 `cmd /c start explorer` 打开产物目录，非 Windows 平台打包时需留意。
 - Compose 依赖使用版本目录里的显式坐标：`commonMain` 用 `libs.compose.runtime/foundation/material3/material.icons.extended/ui/components.resources/ui.tooling.preview`；`jvmMain` 用 `libs.compose.desktop`（= `desktop-jvm-windows-x64`，含 skiko native）。插件提供的 `compose.*` 访问器自 CMP 1.10 起已废弃，不要再使用，也不要恢复旧的 `exclude(material-desktop)` 写法。
-- 测试覆盖很少：`core` 测试已被上游删除，目前仅 `composeApp:jvmTest` 一个冒烟测试。新增测试请写纯单元测试，不要依赖本机桌面 Excel 文件或 chromedriver（历史上这类测试在 CI/他机必然失败）。
+- 测试覆盖很少：`core` 只有少量纯单元测试（如 `RetryRowsTest`、`AppLogTest`、`RecordFailureTest`），`composeApp:jvmTest` 仅一个冒烟测试。新增测试请写纯单元测试，不要依赖本机桌面 Excel 文件或 chromedriver（历史上这类测试在 CI/他机必然失败）。
 - 任务执行依赖本机 Chrome 与 chromedriver 路径（设置页 `Settings.kt` → `AppPreferences.chromeBinaryPath/chromeDriverPath`）；打包时驱动放在 `composeApp/bin/common/` 深层目录由程序查找。
 - 无 CI：合并前必须本地跑第 8 节的检查清单。
 - 构建脚本中出现 `w:` 警告即视为回归；`--warning-mode all` 下应为 0 告警（当前基线）。

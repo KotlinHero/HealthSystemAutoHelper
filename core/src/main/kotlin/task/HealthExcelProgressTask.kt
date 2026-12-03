@@ -20,6 +20,7 @@ class HealthExcelListProgressTask<T : HealthRecordDescription>(
     private val importer: HealthRecordImporter<T>,
     private val excelRowMapper: ExcelRowMapper<T>,
     private val excelFilePath: String,
+    private val taskDescription: String,
     private val onlyRows: List<Int>? = null
 ) : IndependentTask<Flow<TaskProgress>> {
 
@@ -37,7 +38,7 @@ class HealthExcelListProgressTask<T : HealthRecordDescription>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    emitLog("导入失败: ${record.recordDescription}（${e.javaClass.simpleName}: ${e.message}）")
+                    emitRecordFailure(taskDescription, index + 1, record.recordDescription, e)
                     emitProgressUpdate(index + 1)
                     importer.prepareImport()
                 }
