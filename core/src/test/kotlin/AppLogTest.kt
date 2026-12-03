@@ -15,7 +15,7 @@ class AppLogTest {
         val home = File("C:/Users/tester")
         val date = LocalDate.of(2026, 12, 3)
         assertEquals(
-            File(home, ".healthsystemautohelper/AuthHelper-2026-12-03.log"),
+            File(home, ".healthsystemautohelper/2026-12-03.log"),
             appLogFileIn(home, date),
         )
     }
@@ -29,7 +29,7 @@ class AppLogTest {
             configureLogback(context, directory)
             context.getLogger("test").info("按日期命名测试")
             context.stop()
-            val file = File(directory, "AuthHelper-${LocalDate.now()}.log")
+            val file = File(directory, "${LocalDate.now()}.log")
             assertTrue(file.exists(), "活动日志应使用日期编号：${file.name}")
             assertTrue(file.readText().contains("按日期命名测试"))
         } finally {

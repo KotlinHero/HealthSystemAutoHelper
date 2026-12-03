@@ -44,11 +44,11 @@ fun appLogDirectory(): File = appLogDirectoryIn(File(System.getProperty("user.ho
 
 internal fun appLogDirectoryIn(home: File): File = File(home, LOG_DIR_NAME)
 
-/** 今天的日志文件：`AuthHelper-yyyy-MM-dd.log`，用于设置页展示 */
+/** 今天的日志文件：`yyyy-MM-dd.log`，用于设置页展示 */
 fun appLogFile(): File = appLogFileIn(File(System.getProperty("user.home")))
 
 internal fun appLogFileIn(home: File, date: LocalDate = LocalDate.now()): File =
-    File(appLogDirectoryIn(home), "$LOG_FILE_PREFIX-${date.format(DATE_FORMAT)}.log")
+    File(appLogDirectoryIn(home), "${date.format(DATE_FORMAT)}.log")
 
 /** 打开日志目录，不存在时创建；目录不可用时返回 null */
 fun ensureLogDirectory(): File? = ensureDirectory(appLogDirectory())
@@ -67,7 +67,7 @@ fun logTaskFailure(taskDescription: String, rowLabel: String, throwable: Throwab
  * 配置 Logback：按天滚动的文件 Appender + 控制台兜底。
  *
  * 不设置 RollingFileAppender.file，Logback 会根据 fileNamePattern 在每天滚动时
- * 重新计算活动文件名，因此正在写的文件就是 `AuthHelper-yyyy-MM-dd.log`。
+ * 重新计算活动文件名，因此正在写的文件就是 `yyyy-MM-dd.log`。
  */
 internal fun configureLogback(context: LoggerContext?, logDirectory: File) {
     if (context == null) return
@@ -100,7 +100,7 @@ private fun rollingFileAppender(context: LoggerContext, logDirectory: File): Rol
     val policy = TimeBasedRollingPolicy<ILoggingEvent>()
     policy.context = context
     policy.setParent(appender)
-    policy.fileNamePattern = File(logDirectory, "$LOG_FILE_PREFIX-%d{yyyy-MM-dd}.log").absolutePath
+    policy.fileNamePattern = File(logDirectory, "%d{yyyy-MM-dd}.log").absolutePath
     policy.maxHistory = LOG_MAX_HISTORY_DAYS
     policy.setTotalSizeCap(FileSize.valueOf(LOG_TOTAL_SIZE_CAP))
     policy.start()
@@ -131,7 +131,6 @@ private fun ensureDirectory(directory: File): File? =
 
 private const val LOGGER_NAME = "AutoHelper"
 private const val LOG_DIR_NAME = ".healthsystemautohelper"
-private const val LOG_FILE_PREFIX = "AuthHelper"
 private const val LOG_PATTERN = "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
 private const val LOG_MAX_HISTORY_DAYS = 30
 private const val LOG_TOTAL_SIZE_CAP = "100MB"
