@@ -23,21 +23,21 @@
 
 | 组件 | 版本 |
 | --- | --- |
-| Kotlin | 2.4.21（context parameters 已稳定，无需 `-Xcontext-parameters`） |
-| Compose Multiplatform | 1.12.2（Compose Compiler 随 Kotlin） |
-| Compose Material3 | 1.12.0-alpha03（CMP 的 material3 与 CMP 版本解耦，独立发版） |
+| Kotlin | 2.5.0（context parameters 已稳定，无需 `-Xcontext-parameters`） |
+| Compose Multiplatform | 1.13.0（Compose Compiler 随 Kotlin） |
+| Compose Material3 | 1.13.0（CMP 的 material3 与 CMP 版本解耦，独立发版） |
 | compose material-icons-extended | 1.7.3（官方已冻结，不随 CMP 升级） |
-| compose-hot-reload | 1.3.0-beta02（预发布；CMP 1.10+ 会内置 1.2.0，显式声明本版本以覆盖内置版本） |
-| Gradle Wrapper | 9.8.1 |
+| compose-hot-reload | 1.3.0（CMP 1.10+ 会内置旧版本，显式声明本版本以覆盖内置版本） |
+| Gradle Wrapper | 9.9.3 |
 | JDK Toolchain | 17（`jvmToolchain(17)`，foojay resolver 可自动下载） |
-| Selenium | 4.51.0 |
-| Apache POI | 5.5.1 |
+| Selenium | 4.54.0 |
+| Apache POI | 6.0.0 |
 | kotlinx-coroutines | 1.11.0 |
 | androidx lifecycle | 2.11.0 |
-| androidx navigation-compose | 2.10.0-rc01 |
-| filekit（文件选择器） | 0.16.0 |
+| androidx navigation-compose | 2.10.0 |
+| filekit（文件选择器） | 0.17.1 |
 | kotlinx-changelog | 2.5.0 |
-| JUnit | 4.13.2（另有 koin 4.2.2、arrow 2.2.3 仅声明未使用） |
+| JUnit | 4.13.2（另有 koin 4.2.2、arrow 2.3.0.1 仅声明未使用） |
 
 > Compose 依赖统一走版本目录里的显式坐标（`libs.compose.*`），不要再用插件提供的 `compose.runtime` / `compose.desktop.currentOs` 等访问器——CMP 1.10 起它们已废弃。桌面运行时依赖是 `org.jetbrains.compose.desktop:desktop-jvm-windows-x64`（聚合 `desktop` 不含 skiko native，直接引用会在启动时抛 `skiko-windows-x64.dll not found`）。
 
@@ -175,4 +175,4 @@ webDriver { chrome { driver(driverPath); binary(browserBinaryPath); silent() } }
    合并用 `--no-ff` 保留工作分支边界；合并完成后 `git branch` 里不应残留已合并的工作分支。
 8. 若升级依赖或调整构建脚本：更新本文件第 2 节的版本表，并保持“0 告警”基线。
 
-_最后更新：2026-10-17（Gradle 9.8.1 / Kotlin 2.4.21 / Compose MP 1.12.2）_
+_最后更新：2026-12-03（Gradle 9.9.3 / Kotlin 2.5.0 / Compose MP 1.13.0）_

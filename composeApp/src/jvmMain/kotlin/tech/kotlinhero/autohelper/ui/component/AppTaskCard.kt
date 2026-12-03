@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.ui.task.TaskDefinition
 import tech.kotlinhero.autohelper.ui.task.formatRecordMeta
 import tech.kotlinhero.autohelper.ui.task.statusTextOf
@@ -396,7 +397,7 @@ private fun copyFailuresToClipboard(failures: List<TaskFailure>) {
     val text = failures.joinToString(System.lineSeparator()) { failure ->
         listOf(failure.row?.toString() ?: "", failure.label, failure.reason).joinToString("\t")
     }
-    runCatching {
+    ignoreFailure {
         Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
     }
 }

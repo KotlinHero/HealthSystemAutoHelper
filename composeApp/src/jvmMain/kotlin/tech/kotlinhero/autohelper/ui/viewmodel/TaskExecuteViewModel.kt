@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import tech.kotlinhero.autohelper.core.ProgressTask
 import tech.kotlinhero.autohelper.core.TaskProgress
 import tech.kotlinhero.autohelper.core.TaskState
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.logger
 import tech.kotlinhero.autohelper.ui.task.TaskCatalog
 import tech.kotlinhero.autohelper.ui.task.TaskCredentialsStore
@@ -218,7 +219,7 @@ class TaskExecuteViewModel : ViewModel() {
             )
         }
         _runHistory.update { it + (definition.id to record) }
-        runCatching { history.record(record) }
+        ignoreFailure { history.record(record) }
     }
 
     private fun appendSystemLog(message: String, level: LogLevel) {

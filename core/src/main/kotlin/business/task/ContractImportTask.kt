@@ -62,13 +62,11 @@ class ContractImportTask(
                 xpath("//*[text()='家医服务']")
             }
         }.onFailure {
-            sequenceOf(
+            for (selector in sequenceOf(
                 "//*[@class='x-tool x-tool-expand-west']",
                 "//*[@class='x-tool x-tool-expand-west x-tool-expand-west-over']"
-            ).map {
-                runCatching { xpath(it).click() }
-            }.first {
-                it.isSuccess
+            )) {
+                if (runCatching { xpath(selector).click() }.isSuccess) break
             }
         }
         delay(500.milliseconds)

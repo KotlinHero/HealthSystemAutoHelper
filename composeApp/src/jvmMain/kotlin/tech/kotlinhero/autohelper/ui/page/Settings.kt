@@ -31,6 +31,7 @@ import tech.kotlinhero.autohelper.AppInfo
 import tech.kotlinhero.autohelper.core.config.AppPreferences
 import tech.kotlinhero.autohelper.core.config.AppSettings
 import tech.kotlinhero.autohelper.core.config.HEALTH_SYSTEM_WEBSITE_URL
+import tech.kotlinhero.autohelper.core.extension.ignoreFailure
 import tech.kotlinhero.autohelper.ui.component.AppButton
 import tech.kotlinhero.autohelper.ui.component.AppTextField
 import tech.kotlinhero.autohelper.ui.component.BrandMark
@@ -183,7 +184,7 @@ private fun PathField(
 private fun logFilePath(): String = File(System.getProperty("user.home"), "AuthHelper.log").absolutePath
 
 private fun openLogFolder() {
-    runCatching {
+    ignoreFailure {
         Desktop.getDesktop().open(File(System.getProperty("user.home")))
     }
 }
